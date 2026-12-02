@@ -6,6 +6,15 @@
  *   node script/contrast.js "#FFFFFF" "#111827" [--target=normal|large|aaa]
  */
 
+function checkRange(input, rgba) {
+  const [r, g, b, a] = rgba;
+  if (![r, g, b].every(v => v >= 0 && v <= 255) || !(a >= 0 && a <= 1)) {
+    throw new Error(`Color out of range: ${input}`);
+  }
+  return rgba;
+}
+
+// Returns [r, g, b, alpha] without compositing; alpha is blended in calculateContrast.
 function parseColor(input) {
   const str = input.trim().toLowerCase();
 
@@ -16,19 +25,15 @@ function parseColor(input) {
       hex = hex.split('').map(c => c + c).join('') + 'ff';
     } else if (hex.length === 6) {
       hex += 'ff';
-    } else if (hex.length !== 8) {
+    }
+    if (!/^[0-9a-f]{8}$/.test(hex)) {
       throw new Error(`Invalid HEX color: ${input}`);
     }
     const r = parseInt(hex.slice(0, 2), 16);
     const g = parseInt(hex.slice(2, 4), 16);
     const b = parseInt(hex.slice(4, 6), 16);
     const a = parseInt(hex.slice(6, 8), 16) / 255;
-    // Composite over white background (255, 255, 255) for alpha
-    return [
-      Math.round(r * a + 255 * (1 - a)),
-      Math.round(g * a + 255 * (1 - a)),
-      Math.round(b * a + 255 * (1 - a))
-    ];
+    return [r, g, b, a];
   }
 
   // 2. RGB / RGBA format
@@ -38,11 +43,7 @@ function parseColor(input) {
     const g = parseFloat(rgbMatch[2]);
     const b = parseFloat(rgbMatch[3]);
     const a = rgbMatch[4] !== undefined ? parseFloat(rgbMatch[4]) : 1.0;
-    return [
-      Math.round(r * a + 255 * (1 - a)),
-      Math.round(g * a + 255 * (1 - a)),
-      Math.round(b * a + 255 * (1 - a))
-    ];
+    return checkRange(input, [r, g, b, a]);
   }
 
   // 3. HSL / HSLA format
@@ -71,14 +72,7 @@ function parseColor(input) {
       g = hue2rgb(p, q, h);
       b = hue2rgb(p, q, h - 1 / 3);
     }
-    const r255 = Math.round(r * 255);
-    const g255 = Math.round(g * 255);
-    const b255 = Math.round(b * 255);
-    return [
-      Math.round(r255 * a + 255 * (1 - a)),
-      Math.round(g255 * a + 255 * (1 - a)),
-      Math.round(b255 * a + 255 * (1 - a))
-    ];
+    return checkRange(input, [Math.round(r * 255), Math.round(g * 255), Math.round(b * 255), a]);
   }
 
   throw new Error(`Unsupported color format: ${input}`);
@@ -93,14 +87,23 @@ function relativeLuminance([r, g, b]) {
   return 0.2126 * channelLuminance(r) + 0.7152 * channelLuminance(g) + 0.0722 * channelLuminance(b);
 }
 
+function over([r, g, b, a], [br, bg, bb]) {
+  return [
+    Math.round(r * a + br * (1 - a)),
+    Math.round(g * a + bg * (1 - a)),
+    Math.round(b * a + bb * (1 - a))
+  ];
+}
+
+// Translucent foreground blends over the background; translucent background over a white page.
 function calculateContrast(fgInput, bgInput) {
-  const fg = parseColor(fgInput);
-  const bg = parseColor(bgInput);
+  const bg = over(parseColor(bgInput), [255, 255, 255]);
+  const fg = over(parseColor(fgInput), bg);
   const l1 = relativeLuminance(fg);
   const l2 = relativeLuminance(bg);
   const lighter = Math.max(l1, l2);
   const darker = Math.min(l1, l2);
-  return Number(((lighter + 0.05) / (darker + 0.05)).toFixed(2));
+  return (lighter + 0.05) / (darker + 0.05);
 }
 
 // CLI Execution
@@ -121,12 +124,20 @@ for (const flag of flags) {
   if (flag === '--target=normal' || flag === '--normal') target = 'normal';
 }
 
-const ratio = calculateContrast(positional[0], positional[1]);
+let ratio;
+try {
+  ratio = calculateContrast(positional[0], positional[1]);
+} catch (err) {
+  console.error(err.message);
+  process.exit(1);
+}
+// WCAG forbids rounding before comparison: 4.499:1 fails AA.
 const passNormal = ratio >= 4.5;
 const passLarge = ratio >= 3.0;
 const passAAA = ratio >= 7.0;
 
-console.log(`Contrast Ratio: ${ratio}:1`);
+// Floor for display so a failing ratio never prints as the threshold.
+console.log(`Contrast Ratio: ${Math.floor(ratio * 100) / 100}:1`);
 console.log(`Normal Text (AA >= 4.5:1): ${passNormal ? 'PASS' : 'FAIL'}`);
 console.log(`Large Text  (AA >= 3.0:1): ${passLarge ? 'PASS' : 'FAIL'}`);
 console.log(`Enhanced    (AAA >= 7.0:1): ${passAAA ? 'PASS' : 'FAIL'}`);

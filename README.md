@@ -5,7 +5,7 @@
 # Gluttony
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
-[![Version](https://img.shields.io/badge/version-2.2.0-green.svg)](https://github.com/Novazeb/gluttony)
+[![Version](https://img.shields.io/badge/version-2.3.0-green.svg)](https://github.com/Novazeb/gluttony)
 [![Author: Novazeb](https://img.shields.io/badge/author-Novazeb-black.svg)](https://github.com/Novazeb)
 
 <p align="center">
@@ -46,7 +46,7 @@ Gluttony supports three execution intensities via `[lite|full|strict]`. All mode
   <img src="assets/benchmark.png" alt="Gluttony Benchmark: Raw AI Baseline vs Gluttony Mode" width="100%" />
 </p>
 
-Head-to-head empirical evaluation across 5 rigorous technical test scenarios:
+Illustrative comparison across 5 technical scenarios. The figures are hand-recorded in `test/benchmark/runner.js`, not measured automatically by the script:
 
 1. **Isolated Bug Fix (Pagination Offset):** Surgical 4-line diff targeting root cause vs. 28-line wrapper bloat in raw AI baseline.
 2. **New Feature Build (In-Memory Rate Limiter):** Standard library first (`Map` & native timers) vs. speculative third-party package installations.

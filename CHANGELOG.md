@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.3.0] - 2026-12-02
+
+### Fixed
+- **Contrast checker rounding:** `script/contrast.js` compared a ratio rounded to 2 decimals, so e.g. `#158a00` on white (4.4994:1) passed AA. It now compares the exact ratio.
+- **Contrast checker alpha:** Translucent foregrounds were blended over white instead of the given background (`rgba(255,255,255,0.5)` on black reported 21:1 instead of ~5.3:1).
+- **Contrast checker input validation:** Invalid HEX (`#zzz`) and out-of-range values now error instead of printing `NaN:1`.
+- **Build home directory:** `script/build.js` used `USERPROFILE`, which does not exist on macOS/Linux; it now uses `os.homedir()`.
+- **Test side effects:** `npm test` no longer writes into the real `~/.gemini/config`; the build runs against a temporary home.
+- **Version drift:** Synchronized `plugin.yaml`, `__init__.py`, and all platform manifests to `2.3.0`; tests now require all manifest versions to match `package.json`.
+- **Line endings:** `.gitattributes` keeps LF so running the build on Windows no longer dirties 8 tracked files; CI fails if generated adapters drift from the canonical skills.
+- **Benchmark wording:** README now states the benchmark figures are hand-recorded, not measured.
+
 ## [2.2.0] - 2026-10-19
 
 ### Added

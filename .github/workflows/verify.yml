@@ -16,3 +16,5 @@ jobs:
           node-version: 20
       - run: npm test
       - run: npm run verify
+      - name: Generated adapters must match canonical skills
+        run: git diff --exit-code

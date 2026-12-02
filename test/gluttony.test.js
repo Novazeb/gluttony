@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 const assert = require('assert');
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
-const { execSync } = require('child_process');
+const { execSync, spawnSync } = require('child_process');
 
 const rootDir = path.resolve(__dirname, '..');
 
@@ -136,12 +137,13 @@ const manifests = [
   { file: 'package.json' }
 ];
 
+const pkgVersion = require(path.join(rootDir, 'package.json')).version;
 for (const m of manifests) {
   const fullPath = path.join(rootDir, m.file);
   assert.ok(fs.existsSync(fullPath), `Manifest must exist: ${m.file}`);
   const data = JSON.parse(fs.readFileSync(fullPath, 'utf8'));
   assert.strictEqual(data.name, 'gluttony', `${m.file} name must be "gluttony"`);
-  assert.ok(data.version, `${m.file} must have version`);
+  assert.strictEqual(data.version, pkgVersion, `${m.file} version must match package.json`);
   assert.ok(data.description, `${m.file} must have description`);
 
   // Verify referenced paths exist
@@ -162,6 +164,8 @@ for (const m of manifests) {
     assert.ok(fs.existsSync(entryFile), `${m.file}: referenced entry file must exist at ${entryFile}`);
   }
 }
+assert.ok(fs.readFileSync(path.join(rootDir, 'plugin.yaml'), 'utf8').includes(`version: ${pkgVersion}`), 'plugin.yaml version must match package.json');
+assert.ok(fs.readFileSync(path.join(rootDir, '__init__.py'), 'utf8').includes(`__version__ = "${pkgVersion}"`), '__init__.py version must match package.json');
 console.log(`[PASS] Test 2: All ${manifests.length} platform manifests validated with active path integrity`);
 
 // --- Test 3: Contrast Checker Multi-Format & Target Flags ---
@@ -169,13 +173,20 @@ const contrastTests = [
   { fg: '#FFFFFF', bg: '#000000', flag: '--target=normal', expectedPass: true },
   { fg: 'rgb(255, 255, 255)', bg: 'rgb(0, 0, 0)', flag: '--target=normal', expectedPass: true },
   { fg: 'hsl(0, 0%, 100%)', bg: 'hsl(0, 0%, 0%)', flag: '--target=normal', expectedPass: true },
-  { fg: '#94a3b8', bg: '#0f172a', flag: '--target=large', expectedPass: true }
+  { fg: '#94a3b8', bg: '#0f172a', flag: '--target=large', expectedPass: true },
+  // True ratio 4.4994:1 must not round up to 4.5
+  { fg: '#158a00', bg: '#ffffff', flag: '--target=normal', expectedPass: false },
+  // 50% white over black is ~5.3:1, not 21:1
+  { fg: 'rgba(255, 255, 255, 0.5)', bg: '#000000', flag: '--target=normal', expectedPass: true },
+  { fg: 'rgba(255, 255, 255, 0.5)', bg: '#000000', flag: '--target=aaa', expectedPass: false },
+  { fg: '#ffffff80', bg: '#000000', flag: '--target=aaa', expectedPass: false },
+  { fg: '#zzz', bg: '#000000', flag: '--target=normal', expectedPass: false },
+  { fg: 'rgb(300, 0, 0)', bg: '#000000', flag: '--target=large', expectedPass: false }
 ];
 
 for (const ct of contrastTests) {
-  const cmd = `node script/contrast.js "${ct.fg}" "${ct.bg}" ${ct.flag}`;
-  const out = execSync(cmd).toString();
-  assert.ok(out.includes('PASS'), `Contrast check should pass for ${ct.fg} on ${ct.bg}`);
+  const res = spawnSync(process.execPath, ['script/contrast.js', ct.fg, ct.bg, ct.flag], { cwd: rootDir });
+  assert.strictEqual(res.status === 0, ct.expectedPass, `Contrast check for ${ct.fg} on ${ct.bg} ${ct.flag} should ${ct.expectedPass ? 'pass' : 'fail'}`);
 }
 console.log('[PASS] Test 3: Contrast utility verified across HEX, RGB, HSL, and custom thresholds');
 
@@ -188,7 +199,13 @@ assert.ok(psHook.includes('Pattern "gluttony"'), 'statusline.ps1 must verify "gl
 console.log('[PASS] Test 4: Statusline hooks verified to prevent generic false-positives');
 
 // --- Test 5: Build Generator Execution ---
-execSync('node script/build.js', { stdio: 'pipe' });
+// Fake home so the test never writes into the user's real ~/.gemini config
+const fakeHome = fs.mkdtempSync(path.join(os.tmpdir(), 'gluttony-home-'));
+try {
+  execSync('node script/build.js', { cwd: rootDir, stdio: 'pipe', env: { ...process.env, HOME: fakeHome, USERPROFILE: fakeHome } });
+} finally {
+  fs.rmSync(fakeHome, { recursive: true, force: true });
+}
 console.log('[PASS] Test 5: SSOT Build Generator executed and synchronized');
 
 console.log('\nAll 5 test suites PASSED with flying colors!');
