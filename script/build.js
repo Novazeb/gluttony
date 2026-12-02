@@ -6,6 +6,7 @@
  */
 
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 
 const rootDir = path.resolve(__dirname, '..');
@@ -177,7 +178,7 @@ if (fs.existsSync(workspaceAgentsDir)) {
 }
 
 // Synchronize global Antigravity / Gemini plugin directory if present
-const globalPluginDir = path.resolve(process.env.USERPROFILE || '', '.gemini', 'config', 'plugins', 'gluttony');
+const globalPluginDir = path.join(os.homedir(), '.gemini', 'config', 'plugins', 'gluttony');
 if (fs.existsSync(globalPluginDir)) {
   const globalAgentRule = path.join(globalPluginDir, 'rules', 'AGENTS.md');
   const globalSkill = path.join(globalPluginDir, 'skills', 'gluttony', 'SKILL.md');
@@ -258,7 +259,7 @@ if (fs.existsSync(globalPluginDir)) {
 }
 
 // Synchronize global ~/.gemini/config/skills and commands if present
-const globalConfigDir = path.resolve(process.env.USERPROFILE || '', '.gemini', 'config');
+const globalConfigDir = path.join(os.homedir(), '.gemini', 'config');
 if (fs.existsSync(globalConfigDir)) {
   const globalSkillsDir = path.join(globalConfigDir, 'skills');
   const globalCommandsDir = path.join(globalConfigDir, 'commands');
